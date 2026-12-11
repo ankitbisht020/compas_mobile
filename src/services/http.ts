@@ -1,5 +1,5 @@
 /**
- * Small fetch wrapper for the Compass API: JSON in and out, the signed-in user's access
+ * Small fetch wrapper for the Compass API: JSON in and out (or a FormData upload), the signed-in user's access
  * token on every request, and one silent token refresh when the access token has expired.
  */
 import { API_URL } from '@/services/config';
@@ -93,6 +93,10 @@ export async function request<T>(path: string, options: RequestOptions = {}, ret
     .join('&');
   const url = `${API_URL}${path}${query ? `?${query}` : ''}`;
 
+  // FormData goes as-is so fetch sets the multipart boundary itself.
+  const isForm = typeof FormData !== 'undefined' && options.body instanceof FormData;
+  const hasJson = options.body !== undefined && !isForm;
+
   let res: Response;
   try {
     res = await fetch(url, {
@@ -100,10 +104,10 @@ export async function request<T>(path: string, options: RequestOptions = {}, ret
       signal: options.signal,
       headers: {
         Accept: 'application/json',
-        ...(options.body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+        ...(hasJson ? { 'Content-Type': 'application/json' } : {}),
         ...(tokens ? { Authorization: `Bearer ${tokens.accessToken}` } : {}),
       },
-      body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
+      body: isForm ? (options.body as FormData) : hasJson ? JSON.stringify(options.body) : undefined,
     });
   } catch (e) {
     if (e instanceof Error && e.name === 'AbortError') throw e;

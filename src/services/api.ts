@@ -1,6 +1,8 @@
 /**
  * Compass API endpoints. See backend/README.md for the full contract.
  */
+import { Platform } from 'react-native';
+
 import type {
   Booking,
   Category,
@@ -63,6 +65,26 @@ export type ProfileUpdate = Partial<{
 
 export async function updateProfile(update: ProfileUpdate) {
   return (await request<{ user: User }>('/v1/me', { method: 'PATCH', body: update })).user;
+}
+
+/** A photo chosen with expo-image-picker. `file` is set on web only. */
+export type PickedPhoto = { uri: string; mimeType?: string | null; fileName?: string | null; file?: File };
+
+/** Uploads a new profile picture; the server crops it square and strips location data. */
+export async function uploadAvatar(photo: PickedPhoto) {
+  const form = new FormData();
+  if (Platform.OS === 'web') {
+    form.append('photo', photo.file ?? (await (await fetch(photo.uri)).blob()), photo.fileName ?? 'photo.jpg');
+  } else {
+    // React Native's FormData takes a file reference instead of a Blob.
+    const file = { uri: photo.uri, name: photo.fileName ?? 'photo.jpg', type: photo.mimeType ?? 'image/jpeg' };
+    form.append('photo', file as unknown as Blob);
+  }
+  return (await request<{ user: User }>('/v1/me/avatar', { method: 'PUT', body: form })).user;
+}
+
+export async function removeAvatar() {
+  return (await request<{ user: User }>('/v1/me/avatar', { method: 'DELETE' })).user;
 }
 
 /** Wipes the traveller's personal data and ends every session. Refused while a trip is upcoming. */

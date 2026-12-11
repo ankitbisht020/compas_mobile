@@ -6,6 +6,7 @@
  * - Refund tiers: 90% until 30 days out, 70% until 15 days out, 25% until 7 days out, then 0%.
  *   The tier is applied to the amount paid so far. If the organiser cancels, 100% back.
  */
+import type { RefundRules } from '@/data/types';
 import { addDays, dayMonth, parseDate, startOfToday } from '@/lib/format';
 
 export const DEPOSIT_RATE = 0.3;
@@ -48,25 +49,36 @@ export const REFUND_SCHEDULE = [
   { percent: 25, daysBefore: BALANCE_DAYS_BEFORE },
 ] as const;
 
-export function refundTiers(departureIso: string): RefundTier[] {
+/** The rules most trips use; a trip's own rules come with it from the API. */
+export const STANDARD_REFUND_RULES: RefundRules = {
+  refundable: true,
+  tiers: REFUND_SCHEDULE.map(({ daysBefore, percent }) => ({ daysBefore, percent })),
+};
+
+export function refundTiers(departureIso: string, rules: RefundRules = STANDARD_REFUND_RULES): RefundTier[] {
   const start = parseDate(departureIso);
-  const tiers: RefundTier[] = REFUND_SCHEDULE.map((step, i) => {
+  const steps = rules.refundable ? rules.tiers : [];
+  const tiers: RefundTier[] = steps.map((step, i) => {
     const until = addDays(start, -step.daysBefore);
     return { percent: step.percent, until, label: `${i === 0 ? 'until' : 'to'} ${dayMonth(until)}` };
   });
-  const lastPaidDay = addDays(start, -BALANCE_DAYS_BEFORE);
-  return [...tiers, { percent: 0, until: null, label: `from ${dayMonth(addDays(lastPaidDay, 1))}` }];
+  const last = steps.at(-1);
+  return [
+    ...tiers,
+    { percent: 0, until: null, label: last ? `from ${dayMonth(addDays(start, -last.daysBefore + 1))}` : 'any time' },
+  ];
 }
 
 /** The tier that applies if the traveller cancels on `on` (defaults to today). */
-export function currentRefundTier(departureIso: string, on: Date = startOfToday()) {
-  const tiers = refundTiers(departureIso);
+export function currentRefundTier(departureIso: string, rules?: RefundRules, on: Date = startOfToday()) {
+  const tiers = refundTiers(departureIso, rules);
   return tiers.find((tier) => tier.until && on <= tier.until) ?? tiers[tiers.length - 1]!;
 }
 
-/** First day with no refund: "12 Dec". */
-export function noRefundFrom(departureIso: string) {
-  return dayMonth(addDays(balanceDueDate(departureIso), 1));
+/** First day with no refund, "12 Dec"; null for a non-refundable trip. */
+export function noRefundFrom(departureIso: string, rules: RefundRules = STANDARD_REFUND_RULES) {
+  const last = rules.refundable ? rules.tiers.at(-1) : undefined;
+  return last ? dayMonth(addDays(parseDate(departureIso), -last.daysBefore + 1)) : null;
 }
 
 export function quote(price: number, seats: number, mode: 'deposit' | 'full') {

@@ -146,9 +146,9 @@ function Checkout({ trip, departure, user }: { trip: Trip; departure: Departure;
   const savedFor = (i: number) =>
     travellers.filter((t) => !guests.some((g, idx) => idx !== i && g.phone === t.phone && g.name === t.name));
 
-  const q = quote(trip.price, seats, mode);
+  const q = quote(departure.price, seats, mode);
   const dueBy = dayMonth(balanceDueDate(departure.start));
-  const tier = currentRefundTier(departure.start);
+  const tier = currentRefundTier(departure.start, trip.cancellation);
   const refundNow = Math.round((q.payNow * tier.percent) / 100);
   const holdExpired = !!hold && holdLeft <= 0;
   const holdReady = !!hold && !holdExpired && !holding && hold.seats === seats;
@@ -363,7 +363,7 @@ function Checkout({ trip, departure, user }: { trip: Trip; departure: Departure;
                   selected={mode === 'deposit'}
                   onPress={() => setMode('deposit')}
                   title="Pay 30% now"
-                  subtitle={`Rest ${inr(quote(trip.price, seats, 'deposit').balance)} by ${dueBy}`}
+                  subtitle={`Rest ${inr(quote(departure.price, seats, 'deposit').balance)} by ${dueBy}`}
                   amount={q.deposit}
                 />
                 <Divider />
@@ -387,7 +387,7 @@ function Checkout({ trip, departure, user }: { trip: Trip; departure: Departure;
             <AppText variant="heading" style={{ marginBottom: 8 }}>
               Price details
             </AppText>
-            <Row label={`${seats} ${seats === 1 ? 'traveller' : 'travellers'} × ${inr(trip.price)}`} value={inr(q.total)} />
+            <Row label={`${seats} ${seats === 1 ? 'traveller' : 'travellers'} × ${inr(departure.price)}`} value={inr(q.total)} />
             <Row label="GST (5%, included)" value={inr(q.gst)} />
             {q.balance > 0 && <Row label={`Due by ${dueBy}`} value={inr(q.balance)} />}
             <Divider style={{ marginVertical: 8 }} />
@@ -405,7 +405,7 @@ function Checkout({ trip, departure, user }: { trip: Trip; departure: Departure;
                     <AppText variant="small" color={Colors.text} style={{ fontFamily: Fonts.bold, fontSize: 13 }}>
                       {tier.percent}% back ({inr(refundNow)})
                     </AppText>
-                    . From {noRefundFrom(departure.start)} there is no refund.
+                    .{noRefundFrom(departure.start, trip.cancellation) && ` From ${noRefundFrom(departure.start, trip.cancellation)} there is no refund.`}
                   </>
                 ) : (
                   'This booking is not refundable if you cancel.'

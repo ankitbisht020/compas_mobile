@@ -1,15 +1,22 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { GenderPicker } from '@/components/gender-picker';
 import { SignInPrompt } from '@/components/sign-in-prompt';
-import { AppText, Button, Divider, Field, ScreenHeader } from '@/components/ui';
+import { AppText, Avatar, Button, Field, initialsOf, ScreenHeader } from '@/components/ui';
 import { Colors, PagePadding, Radius } from '@/constants/theme';
 import { showAlert } from '@/lib/dialog';
 import { formatPhone } from '@/lib/format';
-import { formatDobInput, profileFormFrom, profileUpdateFrom, validateProfile, type ProfileForm } from '@/lib/profile';
+import {
+  formatDobInput,
+  PERSONAL_FIELDS,
+  personalUpdateFrom,
+  profileFormFrom,
+  validatePersonal,
+  type ProfileForm,
+} from '@/lib/profile';
 import { errorMessage } from '@/services/api';
 import { useApp, type Profile } from '@/store/app-store';
 
@@ -33,10 +40,10 @@ function EditDetails({ user }: { user: Profile }) {
   const [showErrors, setShowErrors] = useState(false);
   const [saving, setSaving] = useState(false);
 
-  const errors = validateProfile(form, user.phone);
+  const errors = validatePersonal(form);
   const err = (key: keyof ProfileForm) => (showErrors ? errors[key] : undefined);
   const set = <K extends keyof ProfileForm>(key: K, value: ProfileForm[K]) => setForm((f) => ({ ...f, [key]: value }));
-  const changed = (Object.keys(form) as (keyof ProfileForm)[]).some((k) => form[k] !== initial[k]);
+  const changed = PERSONAL_FIELDS.some((k) => form[k] !== initial[k]);
 
   const save = async () => {
     if (Object.keys(errors).length > 0) {
@@ -45,7 +52,7 @@ function EditDetails({ user }: { user: Profile }) {
     }
     setSaving(true);
     try {
-      await updateProfile(profileUpdateFrom(form));
+      await updateProfile(personalUpdateFrom(form));
       router.back();
     } catch (e) {
       showAlert("Couldn't save your details", errorMessage(e));
@@ -58,6 +65,11 @@ function EditDetails({ user }: { user: Profile }) {
       <ScreenHeader title="Personal details" />
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+          <Pressable style={styles.photo} onPress={() => router.push('/account/photo')} accessibilityRole="button">
+            <Avatar initials={initialsOf(user.name)} uri={user.avatarUrl} size={64} />
+            <AppText variant="link">{user.avatarUrl ? 'Change photo' : 'Add a photo'}</AppText>
+          </Pressable>
+
           <View style={styles.phone}>
             <AppText variant="label">Mobile number</AppText>
             <AppText variant="subheading" style={{ marginTop: 2 }}>
@@ -114,26 +126,6 @@ function EditDetails({ user }: { user: Profile }) {
               />
             </View>
 
-            <Divider style={{ marginVertical: 4 }} />
-            <AppText variant="subheading">Emergency contact</AppText>
-            <AppText variant="small" style={{ marginTop: -8 }}>
-              Shared only with the trip leader of trips you book.
-            </AppText>
-            <Field
-              label="Name and relation"
-              placeholder="e.g. Neha Mehta, sister"
-              value={form.emergencyName}
-              onChangeText={(v) => set('emergencyName', v)}
-              error={err('emergencyName')}
-            />
-            <Field
-              label="Their mobile number"
-              placeholder="+91"
-              value={form.emergencyPhone ? `+91 ${form.emergencyPhone}` : ''}
-              onChangeText={(v) => set('emergencyPhone', v.replace(/^\+91\s?/, '').replace(/\D/g, '').slice(0, 10))}
-              keyboardType="phone-pad"
-              error={err('emergencyPhone')}
-            />
           </View>
         </ScrollView>
         <View style={styles.footer}>
@@ -147,6 +139,7 @@ function EditDetails({ user }: { user: Profile }) {
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: Colors.white },
   content: { paddingHorizontal: PagePadding, paddingTop: 8, paddingBottom: 24 },
+  photo: { flexDirection: 'row', alignItems: 'center', gap: 14, marginBottom: 16 },
   phone: { backgroundColor: Colors.mist, borderRadius: Radius.lg, padding: 14 },
   form: { gap: 14, marginTop: 20 },
   twoCol: { flexDirection: 'row', gap: 12 },
