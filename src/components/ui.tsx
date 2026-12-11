@@ -1,3 +1,4 @@
+import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import type { ReactNode } from 'react';
 import {
@@ -17,6 +18,7 @@ import {
 
 import { Icon, type IconName } from '@/components/icon';
 import { Colors, Fonts, PagePadding, Radius } from '@/constants/theme';
+import { mediaUrl } from '@/lib/media';
 
 /* ------------------------------------------------------------------ Text */
 
@@ -137,7 +139,20 @@ export function Pill({ label, tone = 'neutral', style }: { label: string; tone?:
 
 /* ---------------------------------------------------------------- Avatar */
 
-export function Avatar({ initials, size = 44, dark }: { initials: string; size?: number; dark?: boolean }) {
+/** A round photo when `uri` is set (a link from the API), otherwise initials. */
+export function Avatar({ initials, uri, size = 44, dark }: { initials: string; uri?: string; size?: number; dark?: boolean }) {
+  const src = mediaUrl(uri);
+  if (src) {
+    return (
+      <Image
+        source={src}
+        style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: Colors.blueTint }}
+        contentFit="cover"
+        transition={150}
+        accessibilityIgnoresInvertColors
+      />
+    );
+  }
   return (
     <View
       style={[

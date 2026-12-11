@@ -29,7 +29,8 @@ import { ApiError } from '@/services/http';
 import { useTrip, useTripReviews } from '@/services/queries';
 import { useApp } from '@/store/app-store';
 
-const TIER_COLORS = [Colors.green, '#3FA57D', Colors.sun, Colors.border];
+// Paying tiers, most generous first (up to four, the API's limit); the no-refund tier is grey.
+const TIER_COLORS = [Colors.green, '#3FA57D', Colors.sun, '#E07B2E'];
 const HERO_HEIGHT = 260;
 
 export default function TripScreen() {
@@ -84,8 +85,10 @@ function TripDetail({ trip }: { trip: Trip }) {
   const openOrganiser = () => router.push({ pathname: '/organiser/[id]', params: { id: organiser.id } });
   const openReviews = () => router.push({ pathname: '/reviews/[id]', params: { id: trip.id } });
 
-  const tiers = selected ? refundTiers(selected.start) : [];
-  const tierNow = selected ? currentRefundTier(selected.start) : null;
+  const tiers = selected ? refundTiers(selected.start, trip.cancellation) : [];
+  const tierNow = selected ? currentRefundTier(selected.start, trip.cancellation) : null;
+  // Departures can be priced differently; show the chosen one, else the trip's "from" price.
+  const price = selected?.price ?? trip.price;
   const seats = seatStatus(trip, selected);
 
   return (
@@ -182,12 +185,12 @@ function TripDetail({ trip }: { trip: Trip }) {
             })}
           </ScrollView>
           <View style={styles.priceRow}>
-            <AppText variant="title" style={{ fontSize: 20 }}>{inr(trip.price)}</AppText>
+            <AppText variant="title" style={{ fontSize: 20 }}>{inr(price)}</AppText>
             <AppText variant="bodySecondary"> per person, GST included</AppText>
           </View>
           {selected && depositAllowed(selected.start) && (
             <AppText variant="small" color={Colors.green} style={{ fontFamily: Fonts.semibold, fontSize: 13, marginTop: 2 }}>
-              Pay {inr(depositPerSeat(trip.price))} now to hold your seat, the rest by{' '}
+              Pay {inr(depositPerSeat(price))} now to hold your seat, the rest by{' '}
               {dayMonth(balanceDueDate(selected.start))}
             </AppText>
           )}
@@ -268,13 +271,16 @@ function TripDetail({ trip }: { trip: Trip }) {
             <View style={styles.section}>
               <View style={styles.cancelHead}>
                 <AppText variant="heading">Cancellation and refunds</AppText>
-                <AppText variant="body" color={Colors.green} style={{ fontFamily: Fonts.semibold }}>
-                  Refundable
+                <AppText
+                  variant="body"
+                  color={trip.cancellation.refundable ? Colors.green : Colors.textSecondary}
+                  style={{ fontFamily: Fonts.semibold }}>
+                  {trip.cancellation.refundable ? 'Refundable' : 'Non-refundable'}
                 </AppText>
               </View>
               <View style={styles.tierBar}>
                 {tiers.map((t, i) => (
-                  <View key={t.label} style={[styles.tierSegment, { backgroundColor: TIER_COLORS[i] }]} />
+                  <View key={t.label} style={[styles.tierSegment, { backgroundColor: t.percent > 0 ? TIER_COLORS[i] : Colors.border }]} />
                 ))}
               </View>
               <View style={styles.tierLabels}>
@@ -313,7 +319,7 @@ function TripDetail({ trip }: { trip: Trip }) {
       <View style={[styles.bookBar, { paddingBottom: insets.bottom + 12 }]}>
         <View style={{ flex: 1 }}>
           <View style={{ flexDirection: 'row', alignItems: 'baseline' }}>
-            <AppText variant="heading">{inr(trip.price)}</AppText>
+            <AppText variant="heading">{inr(price)}</AppText>
             <AppText variant="small"> / person</AppText>
           </View>
           <AppText variant="small" numberOfLines={1}>

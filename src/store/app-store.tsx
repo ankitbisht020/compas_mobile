@@ -16,6 +16,9 @@ import {
   saveTrip,
   unsaveTrip,
   updateProfile as updateProfileRequest,
+  uploadAvatar,
+  removeAvatar,
+  type PickedPhoto,
   type ProfileUpdate,
   type VerifyResult,
 } from '@/services/api';
@@ -70,6 +73,8 @@ type AppValue = {
   signOut: () => Promise<void>;
   /** Saves profile changes and updates the app with the result. */
   updateProfile: (update: ProfileUpdate) => Promise<void>;
+  /** Uploads a new profile picture, or removes it when given null. */
+  setAvatar: (photo: PickedPhoto | null) => Promise<void>;
   /** Deletes the account on the server, then signs out on this device. */
   deleteAccount: () => Promise<void>;
   toggleSaved: (tripId: string) => void;
@@ -151,6 +156,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [queryClient],
   );
 
+  const setAvatar = useCallback(
+    async (photo: PickedPhoto | null) => {
+      const user = photo ? await uploadAvatar(photo) : await removeAvatar();
+      queryClient.setQueryData<Me>(ME_KEY, (current) => (current ? { ...current, user } : current));
+    },
+    [queryClient],
+  );
+
   const deleteAccount = useCallback(async () => {
     await deleteAccountRequest();
     // The server already ended every session; just forget it here.
@@ -210,6 +223,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       refreshMe,
       signOut,
       updateProfile,
+      setAvatar,
       deleteAccount,
       toggleSaved,
       upsertBooking,
@@ -226,6 +240,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       refreshMe,
       signOut,
       updateProfile,
+      setAvatar,
       deleteAccount,
       toggleSaved,
       upsertBooking,

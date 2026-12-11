@@ -35,7 +35,16 @@ export default function ProfileScreen() {
       <ScrollView contentContainerStyle={{ paddingBottom: 32, flexGrow: 1 }}>
         {user ? (
           <View style={styles.header}>
-            <Avatar initials={initialsOf(user.name)} size={56} />
+            <Pressable
+              onPress={() => router.push('/account/photo')}
+              hitSlop={4}
+              accessibilityRole="button"
+              accessibilityLabel={user.avatarUrl ? 'Change profile photo' : 'Add profile photo'}>
+              <Avatar initials={initialsOf(user.name)} uri={user.avatarUrl} size={56} />
+              <View style={styles.cameraBadge}>
+                <Icon name="camera" size={12} color={Colors.white} strokeWidth={2.2} />
+              </View>
+            </Pressable>
             <View style={{ flex: 1 }}>
               <AppText variant="heading" style={{ fontSize: 19 }}>{user.name}</AppText>
               <AppText variant="bodySecondary">
@@ -60,7 +69,12 @@ export default function ProfileScreen() {
         {user && (
           <MenuSection title="ACCOUNT">
             <MenuItem icon="user" label="Personal details" onPress={() => router.push('/account/edit')} />
-            <MenuItem icon="phone" label="Emergency contact" onPress={() => router.push('/account/edit')} />
+            <MenuItem
+              icon="phone"
+              label="Emergency contact"
+              detail={user.emergencyName ?? 'Not added yet'}
+              onPress={() => router.push('/account/emergency')}
+            />
             <MenuItem icon="users" label="Saved travellers" onPress={() => router.push('/account/travellers')} />
             <MenuItem icon="card" label="Payments and refunds" onPress={() => router.push('/account/payments')} />
           </MenuSection>
@@ -100,6 +114,19 @@ export default function ProfileScreen() {
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: Colors.white },
   header: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: PagePadding, paddingVertical: 20 },
+  cameraBadge: {
+    position: 'absolute',
+    right: -2,
+    bottom: -2,
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: Colors.blue,
+    borderWidth: 2,
+    borderColor: Colors.white,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   organiser: {
     marginHorizontal: PagePadding,
     marginTop: 20,

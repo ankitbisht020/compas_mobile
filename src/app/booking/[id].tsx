@@ -226,10 +226,12 @@ function BookingDetail({ booking }: { booking: Booking }) {
                     <AppText variant="body" style={{ fontFamily: Fonts.bold }}>
                       {inr(v.refundIfCancelled)} back
                     </AppText>{' '}
-                    ({v.refundPercent}% of the {inr(v.paid)} paid). From {v.noRefundFrom} there is no refund.
+                    ({v.refundPercent}% of the {inr(v.paid)} paid).{v.noRefundFrom && ` From ${v.noRefundFrom} there is no refund.`}
                   </>
-                ) : (
+                ) : v.refundable ? (
                   'It is past the refund window, so cancelling now gets no refund.'
+                ) : (
+                  'This booking is non-refundable, so cancelling gets no refund.'
                 )}
               </AppText>
               <AppText variant="small" style={{ marginTop: 10 }}>
