@@ -12,7 +12,9 @@ export function describeBooking(booking: Booking) {
     paid: summary.paid,
     balance: summary.balance,
     dueDate: parseDate(summary.balanceDueDate),
-    noRefundFrom: dayMonth(parseDate(summary.noRefundFrom)),
+    /** null when the booking is non-refundable. */
+    noRefundFrom: summary.noRefundFrom ? dayMonth(parseDate(summary.noRefundFrom)) : null,
+    refundable: booking.cancellation.refundable,
     refundPercent: summary.refundPercentNow,
     refundIfCancelled: summary.refundIfCancelledNow,
     isPast: summary.isPast,

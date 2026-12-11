@@ -39,7 +39,15 @@ export type Departure = {
   start: string;
   /** Excludes seats other travellers are holding at checkout right now. */
   seatsLeft: number;
+  /** Per person, GST included; departures of one trip can differ. */
+  price: number;
 };
+
+/**
+ * Refund rules: cancel at least `daysBefore` days before departure and get `percent` of what
+ * you paid back; later than the last tier, nothing. Most trips use the standard Compass rules.
+ */
+export type RefundRules = { refundable: boolean; tiers: { daysBefore: number; percent: number }[] };
 
 export type Trip = {
   id: string;
@@ -74,6 +82,11 @@ export type Trip = {
   excluded: string[];
   /** Upcoming open departures, soonest first. */
   departures: Departure[];
+  nights?: number;
+  ageMin?: number;
+  ageMax?: number;
+  /** Refund rules for bookings made now. */
+  cancellation: RefundRules;
 };
 
 export type Review = {
@@ -133,6 +146,8 @@ export type SavedTraveller = {
 
 export type User = {
   id: string;
+  /** Profile picture; undefined until the traveller adds one. */
+  avatarUrl?: string;
   phone: string;
   name: string | null;
   email: string | null;
@@ -208,12 +223,15 @@ export type Booking = {
   };
   /** The traveller's review, once written. */
   review?: Review;
+  /** The refund rules this booking follows (the trip's when it was booked). */
+  cancellation: RefundRules;
   /** Money figures worked out by the server, so the app never repeats the rules. */
   summary: {
     paid: number;
     balance: number;
     balanceDueDate: string;
-    noRefundFrom: string;
+    /** null when the booking is non-refundable. */
+    noRefundFrom: string | null;
     refundPercentNow: number;
     refundIfCancelledNow: number;
     isPast: boolean;
