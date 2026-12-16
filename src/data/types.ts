@@ -223,6 +223,8 @@ export type Booking = {
   };
   /** The traveller's review, once written. */
   review?: Review;
+  /** The latest request to cancel, waiting for or decided by Compass. */
+  cancellationRequest?: CancellationRequest;
   /** The refund rules this booking follows (the trip's when it was booked). */
   cancellation: RefundRules;
   /** Money figures worked out by the server, so the app never repeats the rules. */
@@ -237,7 +239,56 @@ export type Booking = {
     isPast: boolean;
     /** Trip finished and not reviewed yet. */
     canReview: boolean;
+    /** Confirmed, not started, and no request already waiting. */
+    canRequestCancellation: boolean;
   };
+};
+
+/**
+ * Travellers ask to cancel; Compass makes the final call and sends the refund.
+ * `refundQuote` is what the booking's rules gave on the day of the request.
+ */
+export type CancellationRequest = {
+  id: string;
+  status: 'pending' | 'approved' | 'rejected' | 'withdrawn';
+  reason?: string;
+  /** ISO timestamp */
+  requestedAt: string;
+  paidAtRequest: number;
+  refundPercent: number;
+  refundQuote: number;
+  /** What Compass approved. */
+  refundAmount?: number;
+  /** Compass's message to the traveller. */
+  adminNote?: string;
+  decidedAt?: string;
+};
+
+export const SUPPORT_TOPICS = [
+  { id: 'booking', label: 'A booking' },
+  { id: 'payment', label: 'Payment' },
+  { id: 'refund', label: 'Refund or cancellation' },
+  { id: 'trip', label: 'A trip or organiser' },
+  { id: 'account', label: 'My account' },
+  { id: 'other', label: 'Something else' },
+] as const;
+export type SupportTopic = (typeof SUPPORT_TOPICS)[number]['id'];
+
+/** A help request ("HELP-1001") and its replies from the Compass team. */
+export type SupportTicket = {
+  id: string;
+  topic: SupportTopic;
+  subject: string;
+  /** open: waiting for Compass · answered: Compass replied · closed */
+  status: 'open' | 'answered' | 'closed';
+  bookingId?: string;
+  createdAt: string;
+  updatedAt: string;
+  lastMessage?: { body: string; fromStaff: boolean; at: string };
+};
+
+export type SupportThread = SupportTicket & {
+  messages: { id: string; body: string; fromStaff: boolean; at: string }[];
 };
 
 export type PrivateRequest = {

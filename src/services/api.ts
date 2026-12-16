@@ -19,6 +19,9 @@ import type {
   ReviewPage,
   SavedTraveller,
   SeatHold,
+  SupportThread,
+  SupportTicket,
+  SupportTopic,
   Traveller,
   Trip,
   User,
@@ -206,6 +209,30 @@ export async function reviewBooking(bookingId: string, input: { rating: number; 
   return (await request<{ booking: Booking }>(`/v1/bookings/${bookingId}/review`, { method: 'POST', body: input })).booking;
 }
 
-export async function cancelBooking(bookingId: string) {
-  return (await request<{ booking: Booking }>(`/v1/bookings/${bookingId}/cancel`, { method: 'POST' })).booking;
+/** Asks Compass to cancel; nothing is cancelled or refunded until the team approves it. */
+export async function requestCancellation(bookingId: string, reason?: string) {
+  return (await request<{ booking: Booking }>(`/v1/bookings/${bookingId}/cancel`, { method: 'POST', body: { reason } })).booking;
+}
+
+/** Takes back a cancellation request Compass hasn't decided yet. */
+export async function withdrawCancellation(bookingId: string) {
+  return (await request<{ booking: Booking }>(`/v1/bookings/${bookingId}/cancel`, { method: 'DELETE' })).booking;
+}
+
+/* ── Help requests ── */
+
+export async function listSupportTickets() {
+  return (await request<{ tickets: SupportTicket[] }>('/v1/me/support')).tickets;
+}
+
+export async function getSupportTicket(id: string) {
+  return (await request<{ ticket: SupportThread }>(`/v1/me/support/${encodeURIComponent(id)}`)).ticket;
+}
+
+export async function createSupportTicket(input: { topic: SupportTopic; subject: string; message: string; bookingId?: string }) {
+  return (await request<{ ticket: SupportThread }>('/v1/me/support', { method: 'POST', body: input })).ticket;
+}
+
+export async function replyToSupportTicket(id: string, body: string) {
+  return (await request<{ ticket: SupportThread }>(`/v1/me/support/${encodeURIComponent(id)}/messages`, { method: 'POST', body: { body } })).ticket;
 }

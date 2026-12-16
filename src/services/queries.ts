@@ -5,11 +5,13 @@ import {
   getCompany,
   getLegalDocument,
   getOrganiser,
+  getSupportTicket,
   getTrip,
   getTripReviews,
   listCities,
   listFaqs,
   listLegalDocuments,
+  listSupportTickets,
   listTrips,
   type TripFilters,
 } from '@/services/api';
@@ -102,4 +104,18 @@ export function useLegalDocument(slug: string) {
 
 export function useFaqs() {
   return useQuery({ queryKey: ['faqs'], queryFn: ({ signal }) => listFaqs(signal), staleTime: CONTENT_STALE });
+}
+
+/** The traveller's help requests, newest first. */
+export const supportKeys = {
+  all: ['support'] as const,
+  detail: (id: string) => ['support', id] as const,
+};
+
+export function useSupportTickets(enabled = true) {
+  return useQuery({ queryKey: supportKeys.all, queryFn: listSupportTickets, enabled });
+}
+
+export function useSupportTicket(id: string) {
+  return useQuery({ queryKey: supportKeys.detail(id), queryFn: () => getSupportTicket(id), enabled: !!id, refetchInterval: 30_000 });
 }
