@@ -6,13 +6,14 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Icon, type IconName } from '@/components/icon';
 import { ReviewCard, StarPicker } from '@/components/reviews';
 import { AppText, Button, Field, Row, ScreenHeader, SectionBreak } from '@/components/ui';
+import { WhosGoing } from '@/components/whos-going';
 import { Colors, Fonts, PagePadding, Radius } from '@/constants/theme';
 import type { Booking } from '@/data/types';
 import { describeBooking } from '@/lib/booking';
 import { confirmAction, showAlert } from '@/lib/dialog';
 import { dayMonth, formatIsoDay, formatPhone, inr, longRange, plural, weekdayDayMonth } from '@/lib/format';
 import { useDownloadVoucher } from '@/lib/voucher';
-import { cancelBooking, errorMessage, reviewBooking, startPayment } from '@/services/api';
+import { errorMessage, requestCancellation, reviewBooking, startPayment, withdrawCancellation } from '@/services/api';
 import { payOrder } from '@/services/payments';
 import { useApp } from '@/store/app-store';
 
@@ -40,8 +41,11 @@ function BookingDetail({ booking }: { booking: Booking }) {
   const v = describeBooking(booking);
   const [paying, setPaying] = useState(false);
   const [cancelling, setCancelling] = useState(false);
+  const [reason, setReason] = useState('');
   const cancelled = booking.status === 'cancelled';
   const active = !cancelled && !v.isPast;
+  const request = booking.cancellationRequest;
+  const pendingRequest = request?.status === 'pending' ? request : undefined;
   const { leader, groupChatUrl, leaderFrom } = booking.departure;
 
   const pay = async () => {
@@ -57,20 +61,39 @@ function BookingDetail({ booking }: { booking: Booking }) {
 
   const confirmCancel = () =>
     confirmAction({
-      title: 'Cancel this booking?',
+      title: 'Ask to cancel this booking?',
       message:
         v.refundIfCancelled > 0
-          ? `You'll get ${inr(v.refundIfCancelled)} back in 5–7 working days.`
-          : 'This booking is past the refund window, so nothing will be refunded.',
+          ? `Compass checks your request, usually within a working day. If approved, you get ${inr(v.refundIfCancelled)} back in 5–7 working days.`
+          : 'Compass checks your request, usually within a working day. This booking is past the refund window, so nothing would be refunded.',
       cancelText: 'Keep booking',
-      confirmText: 'Cancel booking',
+      confirmText: 'Send request',
       destructive: true,
       onConfirm: async () => {
         setCancelling(true);
         try {
-          upsertBooking(await cancelBooking(booking.id));
+          upsertBooking(await requestCancellation(booking.id, reason.trim() || undefined));
+          setReason('');
         } catch (e) {
-          showAlert("Couldn't cancel the booking", errorMessage(e));
+          showAlert("Couldn't send your request", errorMessage(e));
+        } finally {
+          setCancelling(false);
+        }
+      },
+    });
+
+  const confirmWithdraw = () =>
+    confirmAction({
+      title: 'Keep this booking?',
+      message: 'Your cancellation request will be withdrawn and the booking stays as it is.',
+      cancelText: 'Not now',
+      confirmText: 'Keep booking',
+      onConfirm: async () => {
+        setCancelling(true);
+        try {
+          upsertBooking(await withdrawCancellation(booking.id));
+        } catch (e) {
+          showAlert("Couldn't withdraw the request", errorMessage(e));
         } finally {
           setCancelling(false);
         }
@@ -109,6 +132,25 @@ function BookingDetail({ booking }: { booking: Booking }) {
                 <AppText variant="subheading">Cancelled</AppText>
                 <AppText variant="small">
                   {booking.refund ? `${inr(booking.refund)} refund is on its way (5–7 working days).` : 'No refund was due.'}
+                </AppText>
+                {request?.status === 'approved' && request.adminNote && (
+                  <AppText variant="small" style={{ marginTop: 4 }}>
+                    From Compass: {request.adminNote}
+                  </AppText>
+                )}
+              </View>
+            </View>
+          ) : pendingRequest ? (
+            <View style={[styles.banner, { backgroundColor: Colors.blueTint }]}>
+              <View style={{ flex: 1 }}>
+                <AppText variant="subheading" color={Colors.blue}>
+                  Cancellation requested
+                </AppText>
+                <AppText variant="small">
+                  Compass is checking it, usually within a working day.{' '}
+                  {pendingRequest.refundQuote > 0
+                    ? `If approved, you get ${inr(pendingRequest.refundQuote)} back.`
+                    : 'No refund is due under this booking’s rules.'}
                 </AppText>
               </View>
             </View>
@@ -184,6 +226,15 @@ function BookingDetail({ booking }: { booking: Booking }) {
           ))}
         </View>
 
+        {booking.status === 'confirmed' && (
+          <>
+            <SectionBreak />
+            <View style={styles.section}>
+              <WhosGoing departureId={booking.departureId} returnTo={`/booking/${booking.id}`} />
+            </View>
+          </>
+        )}
+
         <SectionBreak />
         <View style={styles.section}>
           <AppText variant="heading" style={styles.sectionTitle}>
@@ -212,13 +263,39 @@ function BookingDetail({ booking }: { booking: Booking }) {
           </>
         )}
 
-        {active && (
+        {active && pendingRequest && (
+          <>
+            <SectionBreak />
+            <View style={styles.section}>
+              <AppText variant="heading" style={styles.sectionTitle}>
+                Your cancellation request
+              </AppText>
+              <Row label="Sent" value={formatIsoDay(pendingRequest.requestedAt.slice(0, 10))} />
+              <Row label="Refund if approved" value={inr(pendingRequest.refundQuote)} />
+              {pendingRequest.reason ? <Row label="Your reason" value={pendingRequest.reason} /> : null}
+              <AppText variant="small" style={{ marginTop: 10 }}>
+                Nothing is cancelled until Compass approves it. Changed your mind? Withdraw the request and keep your seat.
+              </AppText>
+              <Button title="Withdraw request" variant="outline" onPress={confirmWithdraw} loading={cancelling} style={{ marginTop: 16 }} />
+            </View>
+          </>
+        )}
+
+        {active && booking.summary.canRequestCancellation && (
           <>
             <SectionBreak />
             <View style={styles.section}>
               <AppText variant="heading" style={styles.sectionTitle}>
                 Cancel this booking
               </AppText>
+              {request?.status === 'rejected' && (
+                <View style={[styles.note, { marginBottom: 12 }]}>
+                  <AppText variant="subheading" color={Colors.danger}>
+                    Your last request wasn&apos;t approved
+                  </AppText>
+                  {request.adminNote && <AppText variant="small">{request.adminNote}</AppText>}
+                </View>
+              )}
               <AppText variant="body">
                 {v.refundPercent > 0 ? (
                   <>
@@ -235,15 +312,26 @@ function BookingDetail({ booking }: { booking: Booking }) {
                 )}
               </AppText>
               <AppText variant="small" style={{ marginTop: 10 }}>
-                Refunds reach your UPI or card in 5–7 working days. If {v.organiser.name} cancels, you get everything back.
+                You send a request and Compass confirms it, usually within a working day. Refunds then reach your UPI or card in 5–7
+                working days. If {v.organiser.name} cancels, you get everything back.
               </AppText>
-              <Button title="Cancel booking" variant="danger" onPress={confirmCancel} loading={cancelling} style={{ marginTop: 16 }} />
+              <Field
+                label="Why are you cancelling? (optional)"
+                placeholder="e.g. Can't get leave from work"
+                value={reason}
+                onChangeText={setReason}
+                maxLength={500}
+                containerStyle={{ marginTop: 14 }}
+              />
+              <Button title="Request cancellation" variant="danger" onPress={confirmCancel} loading={cancelling} style={{ marginTop: 16 }} />
             </View>
           </>
         )}
 
         <SectionBreak />
-        <Pressable style={[styles.section, styles.help]} onPress={() => router.push('/help')}>
+        <Pressable
+          style={[styles.section, styles.help]}
+          onPress={() => router.push({ pathname: '/support/new', params: { bookingId: booking.id } })}>
           <Icon name="help" size={19} color={Colors.blue} />
           <AppText variant="body" style={{ flex: 1, fontFamily: Fonts.semibold }}>
             Get help with this booking
@@ -321,4 +409,5 @@ const styles = StyleSheet.create({
   action: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8 },
   help: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   pending: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8 },
+  note: { backgroundColor: Colors.mist, borderRadius: Radius.lg, padding: 12, gap: 2 },
 });

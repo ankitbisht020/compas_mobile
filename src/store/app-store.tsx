@@ -35,6 +35,8 @@ import { tripKeys } from '@/services/queries';
 
 const ENTERED_KEY = 'compass.entered';
 const CITY_KEY = 'compass.city';
+/** Saved under CITY_KEY when the traveller picks "All cities", so we know they've already been asked. */
+const ALL_CITIES = '*';
 export const ME_KEY = ['me'] as const;
 
 /** A traveller who finished sign-up: every profile field is filled in. */
@@ -64,6 +66,8 @@ type AppValue = {
   travellers: SavedTraveller[];
   /** Pickup city chosen on Explore; null shows trips from every city. Kept on the device. */
   city: string | null;
+  /** False until the traveller has picked a city (or "All cities") once; Explore asks on first open. */
+  cityChosen: boolean;
   setCity: (city: string | null) => void;
   exploreAsGuest: () => void;
   /** Stores the session from OTP verification and loads the traveller's data. */
@@ -89,6 +93,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<Status>('restoring');
   const [entered, setEntered] = useState(false);
   const [city, setCityState] = useState<string | null>(null);
+  const [cityChosen, setCityChosen] = useState(false);
 
   useEffect(() => {
     void (async () => {
@@ -97,7 +102,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
         readItem(ENTERED_KEY),
         readItem(CITY_KEY),
       ]);
-      setCityState(savedCity || null);
+      setCityState(savedCity && savedCity !== ALL_CITIES ? savedCity : null);
+      setCityChosen(!!savedCity);
       setEntered(hasSession || enteredFlag === '1');
       setStatus(hasSession ? 'signed-in' : 'signed-out');
     })();
@@ -117,7 +123,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const setCity = useCallback((next: string | null) => {
     setCityState(next);
-    void (next ? writeItem(CITY_KEY, next) : removeItem(CITY_KEY));
+    setCityChosen(true);
+    void writeItem(CITY_KEY, next ?? ALL_CITIES);
   }, []);
 
   const exploreAsGuest = useCallback(() => {
@@ -217,6 +224,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       requests: (status === 'signed-in' && data?.requests) || [],
       travellers: (status === 'signed-in' && data?.travellers) || [],
       city,
+      cityChosen,
       setCity,
       exploreAsGuest,
       signIn,
@@ -234,6 +242,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       entered,
       data,
       city,
+      cityChosen,
       setCity,
       exploreAsGuest,
       signIn,

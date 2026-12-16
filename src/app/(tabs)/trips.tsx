@@ -115,6 +115,8 @@ function BookingCard({ booking }: { booking: Booking }) {
         <View style={styles.statusRow}>
           {booking.status === 'cancelled' ? (
             <Pill label={booking.refund ? `Refund ${inr(booking.refund)}` : 'No refund'} tone="neutral" />
+          ) : booking.cancellationRequest?.status === 'pending' ? (
+            <Pill label="Cancellation requested" tone="info" />
           ) : v.balance > 0 && !v.isPast ? (
             <>
               <Pill label={`Balance due ${dayMonth(v.dueDate)}`} tone="warn" />

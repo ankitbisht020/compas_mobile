@@ -5,11 +5,13 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/icon';
 import { ErrorView, LoadingView } from '@/components/query-state';
+import { TicketRow } from '@/components/support';
 import { AppText, Button, ScreenHeader } from '@/components/ui';
 import { Colors, Fonts, PagePadding, Radius } from '@/constants/theme';
 import type { Faq } from '@/data/types';
 import { showAlert } from '@/lib/dialog';
-import { useCompany, useFaqs, useLegalDocuments } from '@/services/queries';
+import { useCompany, useFaqs, useLegalDocuments, useSupportTickets } from '@/services/queries';
+import { useApp } from '@/store/app-store';
 
 /** Every word must appear in the question, the answer or the topic ("refund" finds all refund questions). */
 function matches(faq: Faq, topic: string, words: string[]) {
@@ -24,6 +26,8 @@ export default function HelpScreen() {
   const faqs = useFaqs();
   const company = useCompany().data;
   const policies = useLegalDocuments().data ?? [];
+  const signedIn = !!useApp().user;
+  const tickets = useSupportTickets(signedIn).data ?? [];
   const policyTitle = (slug: string) => policies.find((p) => p.slug === slug)?.title;
 
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
@@ -108,17 +112,27 @@ export default function HelpScreen() {
           </View>
         ))}
 
+        {tickets.length > 0 && (
+          <View style={styles.group}>
+            <AppText variant="caption" style={{ marginBottom: 4 }}>
+              YOUR HELP REQUESTS
+            </AppText>
+            {tickets.map((t) => (
+              <TicketRow key={t.id} ticket={t} />
+            ))}
+          </View>
+        )}
+
         <View style={styles.contact}>
           <AppText variant="heading">Still need help?</AppText>
           <AppText variant="bodySecondary" style={{ marginTop: 4 }}>
-            Write to us with your booking code (like CMP-24817) and we&apos;ll get back to you.
+            Message the Compass team from here. We reply in the app, usually within a working day.
           </AppText>
-          {company && (
-            <View style={{ gap: 10, marginTop: 14 }}>
-              <Button title={`Email ${company.supportEmail}`} icon="mail" variant="outlineBlue" onPress={email} />
-              {company.whatsapp && <Button title="Chat on WhatsApp" icon="message" variant="outline" onPress={whatsapp} />}
-            </View>
-          )}
+          <View style={{ gap: 10, marginTop: 14 }}>
+            <Button title="Message Compass" icon="message" onPress={() => router.push('/support/new')} />
+            {company && <Button title={`Email ${company.supportEmail}`} icon="mail" variant="outlineBlue" onPress={email} />}
+            {company?.whatsapp && <Button title="Chat on WhatsApp" icon="message-square" variant="outline" onPress={whatsapp} />}
+          </View>
         </View>
       </ScrollView>
     </SafeAreaView>

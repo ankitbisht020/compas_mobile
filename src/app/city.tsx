@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -10,8 +10,13 @@ import { plural } from '@/lib/format';
 import { useCities } from '@/services/queries';
 import { useApp } from '@/store/app-store';
 
-/** Pick the city trips leave from; Explore and search show trips from there. */
+/**
+ * Pick the city trips leave from; Explore and search show trips from there.
+ * Explore opens it with `first=1` the first time the app is used, to ask instead of assuming.
+ */
 export default function CityScreen() {
+  const { first } = useLocalSearchParams<{ first?: string }>();
+  const isFirst = first === '1';
   const { city, setCity } = useApp();
   const query = useCities();
   const cities = query.data ?? [];
@@ -25,14 +30,24 @@ export default function CityScreen() {
 
   return (
     <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
-      <ScreenHeader title="Where are you leaving from?" />
+      <ScreenHeader title={isFirst ? 'Where will you start from?' : 'Where are you leaving from?'} />
       {query.isPending ? (
         <LoadingView style={{ flex: 1 }} />
       ) : query.isError ? (
         <ErrorView error={query.error} onRetry={() => void query.refetch()} style={{ flex: 1 }} />
       ) : (
         <ScrollView>
-          <CityRow label="All cities" detail={`${plural(total, 'trip')} across India`} selected={city === null} onPress={() => choose(null)} />
+          {isFirst && (
+            <AppText variant="bodySecondary" style={styles.intro}>
+              Pick the city you&apos;ll join the group from, and we&apos;ll show trips that pick up there.
+            </AppText>
+          )}
+          <CityRow
+            label="All cities"
+            detail={`${plural(total, 'trip')} across India`}
+            selected={!isFirst && city === null}
+            onPress={() => choose(null)}
+          />
           {cities.map((c) => (
             <CityRow
               key={c.name}
@@ -82,4 +97,5 @@ const styles = StyleSheet.create({
     borderBottomColor: Colors.divider,
   },
   note: { paddingHorizontal: PagePadding, paddingTop: 16 },
+  intro: { paddingHorizontal: PagePadding, paddingTop: 4, paddingBottom: 12 },
 });
