@@ -1,6 +1,7 @@
 /**
  * Compass API endpoints. See backend/README.md for the full contract.
  */
+import { File as ExpoFile } from 'expo-file-system';
 import { Platform } from 'react-native';
 
 import type {
@@ -8,6 +9,7 @@ import type {
   Category,
   City,
   Company,
+  DepartureTraveller,
   FaqGroup,
   Gender,
   LegalDocument,
@@ -79,9 +81,10 @@ export async function uploadAvatar(photo: PickedPhoto) {
   if (Platform.OS === 'web') {
     form.append('photo', photo.file ?? (await (await fetch(photo.uri)).blob()), photo.fileName ?? 'photo.jpg');
   } else {
-    // React Native's FormData takes a file reference instead of a Blob.
-    const file = { uri: photo.uri, name: photo.fileName ?? 'photo.jpg', type: photo.mimeType ?? 'image/jpeg' };
-    form.append('photo', file as unknown as Blob);
+    // Expo's fetch (the app's global fetch in this SDK) can't send React Native's `{ uri, name, type }` file
+    // references: it throws before the request leaves the phone. An expo-file-system File works: it gives
+    // the bytes, the file name and the MIME type.
+    form.append('photo', new ExpoFile(photo.uri) as unknown as Blob);
   }
   return (await request<{ user: User }>('/v1/me/avatar', { method: 'PUT', body: form })).user;
 }
@@ -217,6 +220,13 @@ export async function requestCancellation(bookingId: string, reason?: string) {
 /** Takes back a cancellation request Compass hasn't decided yet. */
 export async function withdrawCancellation(bookingId: string) {
   return (await request<{ booking: Booking }>(`/v1/bookings/${bookingId}/cancel`, { method: 'DELETE' })).booking;
+}
+
+/** Who's on a departure's confirmed bookings. Needs sign-in. */
+export async function listDepartureTravellers(departureId: string, signal?: AbortSignal) {
+  return (
+    await request<{ travellers: DepartureTraveller[] }>(`/v1/departures/${encodeURIComponent(departureId)}/travellers`, { signal })
+  ).travellers;
 }
 
 /* ── Help requests ── */

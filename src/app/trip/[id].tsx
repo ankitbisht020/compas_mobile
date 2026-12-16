@@ -19,6 +19,7 @@ import { ReviewCard, Stars } from '@/components/reviews';
 import { TripImage } from '@/components/trip-image';
 import { ratingLabel, seatStatus } from '@/components/trip-cards';
 import { AppText, Avatar, Button, SectionBreak } from '@/components/ui';
+import { WhosGoing } from '@/components/whos-going';
 import { Colors, Fonts, PagePadding, Radius } from '@/constants/theme';
 import type { Trip } from '@/data/types';
 import { startAuth } from '@/lib/auth-flow';
@@ -195,6 +196,15 @@ function TripDetail({ trip }: { trip: Trip }) {
             </AppText>
           )}
         </View>
+
+        {selected && (
+          <>
+            <SectionBreak />
+            <View style={styles.section}>
+              <WhosGoing departureId={selected.id} going={selected.going} returnTo={`/trip/${trip.id}`} />
+            </View>
+          </>
+        )}
 
         <SectionBreak />
         <Pressable style={[styles.section, styles.organiser]} onPress={openOrganiser} accessibilityRole="button">

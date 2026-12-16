@@ -41,6 +41,23 @@ export type Departure = {
   seatsLeft: number;
   /** Per person, GST included; departures of one trip can differ. */
   price: number;
+  /** Seats on confirmed bookings. Who they are needs sign-in (`DepartureTraveller`). */
+  going?: number;
+};
+
+/** Someone on a confirmed booking for a departure, as other signed-in travellers see them. */
+export type DepartureTraveller = {
+  id: string;
+  /** First name and last initial, e.g. "Ananya N." */
+  name: string;
+  age: number;
+  gender: Gender;
+  /** Only account holders can have a photo; friends they booked for don't. */
+  avatarUrl?: string;
+  /** The signed-in traveller themself. */
+  you: boolean;
+  /** On the signed-in traveller's own booking. */
+  withYou: boolean;
 };
 
 /**

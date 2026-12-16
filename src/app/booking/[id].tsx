@@ -6,6 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Icon, type IconName } from '@/components/icon';
 import { ReviewCard, StarPicker } from '@/components/reviews';
 import { AppText, Button, Field, Row, ScreenHeader, SectionBreak } from '@/components/ui';
+import { WhosGoing } from '@/components/whos-going';
 import { Colors, Fonts, PagePadding, Radius } from '@/constants/theme';
 import type { Booking } from '@/data/types';
 import { describeBooking } from '@/lib/booking';
@@ -224,6 +225,15 @@ function BookingDetail({ booking }: { booking: Booking }) {
             />
           ))}
         </View>
+
+        {booking.status === 'confirmed' && (
+          <>
+            <SectionBreak />
+            <View style={styles.section}>
+              <WhosGoing departureId={booking.departureId} returnTo={`/booking/${booking.id}`} />
+            </View>
+          </>
+        )}
 
         <SectionBreak />
         <View style={styles.section}>

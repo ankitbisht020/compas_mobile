@@ -260,7 +260,7 @@ function Checkout({ trip, departure, user }: { trip: Trip; departure: Departure;
             </View>
 
             <View style={styles.you}>
-              <Avatar initials={initialsOf(user.name)} size={38} />
+              <Avatar initials={initialsOf(user.name)} uri={user.avatarUrl} size={38} />
               <View style={{ flex: 1 }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                   <AppText variant="subheading">{user.name}</AppText>

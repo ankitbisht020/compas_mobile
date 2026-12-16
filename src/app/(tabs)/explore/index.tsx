@@ -1,5 +1,6 @@
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import { useEffect } from 'react';
 import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Polygon } from 'react-native-svg';
@@ -8,7 +9,7 @@ import { Icon } from '@/components/icon';
 import { Logo } from '@/components/logo';
 import { ErrorView, LoadingView } from '@/components/query-state';
 import { TripRow, TripTile } from '@/components/trip-cards';
-import { AppText, initialsOf } from '@/components/ui';
+import { AppText, Avatar, initialsOf } from '@/components/ui';
 import { CATEGORIES } from '@/constants/categories';
 import { Colors, Fonts, PagePadding, Radius } from '@/constants/theme';
 import { startAuth } from '@/lib/auth-flow';
@@ -20,7 +21,15 @@ import { useApp } from '@/store/app-store';
 export default function ExploreScreen() {
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
-  const { user, city } = useApp();
+  const { ready, user, city, cityChosen, setCity } = useApp();
+
+  // First visit: ask where they'll travel from instead of guessing from their location (the pickup
+  // city is where the group meets, not necessarily where the phone is). Asked once; the chip changes it.
+  useEffect(() => {
+    if (!ready || cityChosen) return;
+    setCity(null); // Remembers we asked; closing the picker keeps "All cities".
+    router.push({ pathname: '/city', params: { first: '1' } });
+  }, [ready, cityChosen, setCity]);
   const tripsQuery = useTrips({ sort: 'soonest', from: city ?? undefined });
   const trips = tripsQuery.data ?? [];
 
@@ -59,9 +68,13 @@ export default function ExploreScreen() {
               {user ? (
                 <Pressable onPress={() => router.navigate('/profile')} accessibilityLabel="Profile">
                   <View style={styles.avatarRing}>
-                    <AppText variant="body" color={Colors.blue} style={{ fontFamily: Fonts.bold }}>
-                      {initialsOf(user.name)}
-                    </AppText>
+                    {user.avatarUrl ? (
+                      <Avatar initials={initialsOf(user.name)} uri={user.avatarUrl} size={30} />
+                    ) : (
+                      <AppText variant="body" color={Colors.blue} style={{ fontFamily: Fonts.bold }}>
+                        {initialsOf(user.name)}
+                      </AppText>
+                    )}
                   </View>
                 </Pressable>
               ) : (

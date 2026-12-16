@@ -11,8 +11,13 @@ details. Nothing is hardcoded in the app.
 ## What's in it
 
 - **Explore and search**: trips by category, pickup city, price and date; top rated and departing soon.
+  On first open the app asks which city the traveller will start from (no location permission);
+  the city chip on Explore changes it.
 - **Trip page**: photo gallery (with photo credits), itinerary, inclusions, departures with seats
   left, reviews, and the organiser's profile with a "plan a private trip" request.
+- **Who's going**: on the trip page (for the chosen date) and on a confirmed booking, the people
+  already booked: first name and initial, age, gender and photo. Signed-out visitors see only how
+  many have booked and are asked to log in.
 - **Sign-in**: phone number and one-time code, then a short profile with an emergency contact.
 - **Booking**: seats held for 10 minutes while paying, 30% deposit or full payment, saved
   travellers to fill in co-travellers quickly.

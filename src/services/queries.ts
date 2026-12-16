@@ -8,6 +8,7 @@ import {
   getSupportTicket,
   getTrip,
   getTripReviews,
+  listDepartureTravellers,
   listCities,
   listFaqs,
   listLegalDocuments,
@@ -104,6 +105,19 @@ export function useLegalDocument(slug: string) {
 
 export function useFaqs() {
   return useQuery({ queryKey: ['faqs'], queryFn: ({ signal }) => listFaqs(signal), staleTime: CONTENT_STALE });
+}
+
+/**
+ * Who's going on a departure. Keyed by the viewer too: the list marks "you", and it must not
+ * carry over to someone else who signs in on the same phone.
+ */
+export function useDepartureTravellers(departureId: string | undefined, viewerId: string | undefined) {
+  return useQuery({
+    queryKey: ['departures', departureId, 'travellers', viewerId],
+    queryFn: ({ signal }) => listDepartureTravellers(departureId!, signal),
+    enabled: !!departureId && !!viewerId,
+    staleTime: 60_000,
+  });
 }
 
 /** The traveller's help requests, newest first. */

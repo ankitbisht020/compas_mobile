@@ -111,6 +111,8 @@ export async function request<T>(path: string, options: RequestOptions = {}, ret
     });
   } catch (e) {
     if (e instanceof Error && e.name === 'AbortError') throw e;
+    // Not always the network: fetch also throws for a body it can't send. Show the real cause in Metro.
+    if (__DEV__) console.warn(`[api] ${options.method ?? 'GET'} ${path} failed:`, e);
     throw new ApiError(0, 'offline', "Can't reach Compass. Check your internet connection and try again.");
   }
 
